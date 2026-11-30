@@ -12,20 +12,20 @@
 
 ## 1. 전체 학습 흐름
 
-MNIST baseline에서 실제로 실행한 batch의 shape입니다. (B = 128, H = 128)
+MNIST baseline에서 실제로 실행한 batch의 shape입니다. batch 크기 B와 hidden 크기 H가 둘 다 128이라, 어느 축인지 알 수 있게 문자와 숫자를 함께 적었습니다.
 
 ```text
-x_batch                       (128, 784)
--> Affine 1                   (128, 128)
--> ReLU                       (128, 128)
--> Affine 2 / logits          (128, 10)
+x_batch                       (B, 784) = (128, 784)
+-> Affine 1                   (B, H) = (128, 128)
+-> ReLU                       (B, H) = (128, 128)
+-> Affine 2 / logits          (B, 10) = (128, 10)
 -> SoftmaxWithLoss            scalar
 
 loss
--> dlogits                    (128, 10)
--> Affine 2 backward          dW2 (128, 10) / db2 (10,) / dx (128, 128)
--> ReLU backward              (128, 128)
--> Affine 1 backward          dW1 (784, 128) / db1 (128,) / dx (128, 784)
+-> dlogits                    (B, 10) = (128, 10)
+-> Affine 2 backward          dW2 (H, 10) = (128, 10) / db2 (10,) / dx (B, H) = (128, 128)
+-> ReLU backward              (B, H) = (128, 128)
+-> Affine 1 backward          dW1 (784, H) = (784, 128) / db1 (H,) = (128,) / dx (B, 784) = (128, 784)
 -> optimizer update           W1, b1, W2, b2를 제자리에서 갱신
 ```
 
@@ -71,11 +71,11 @@ loss
 
 | 검증 | 실행 조건 | 결과 | 무엇을 확인했는가 |
 | --- | --- | --- | --- |
-| 작은 배열 단위 테스트 | 각 함수 (`selfcheck.py --day 1/2/3`) | 13 / 26 / 10 passed | 값과 shape |
+| 작은 배열 단위 테스트 | 각 함수 (`python tools/selfcheck.py --day 1`, `--day 2`, `--day 3`) | day 1: 13, day 2: 26 (day 1 forward 테스트 13개 포함), day 3: 10 passed | 값과 shape |
 | 초기 loss | `ln(10)` = 2.3026과 비교 | 학습 전 모델 128장 2.4359, `lr=0`으로 1 epoch 평균 2.3819 | 출력층 forward |
 | gradient check | 최대 상대 오차 (seed 1, 20개 위치, `atol=0`) | 2.07e-09 (허용 1e-6) | backward 수학적 일치 |
 | 학습 Smoke | 인공 데이터 1000개, 5 epoch, SGD lr 0.1 | 1.6378 -> 0.0760, 학습 데이터 정확도 100% | 네 단계 연결과 parameter 변화 |
-| 전체 테스트 | `pytest tests/ -v`, `selfcheck.py --all` | 36 passed | 전체 불변조건 |
+| 전체 테스트 | `pytest tests/ -v`, `python tools/selfcheck.py --all` | 36 passed (day 2의 26개 + day 3의 10개) | 전체 불변조건 |
 
 인공 데이터 정확도 검사는 학습 연결을 확인하는 테스트일 뿐 MNIST 성능 목표가 아닙니다.
 
@@ -102,7 +102,7 @@ loss
 | --- | --- | --- | --- | --- |
 | Softmax 행 합이 1이 아님 (`probabilities_sum_to_one` 실패) | axis 부분이 잘못됨 | 같은 행 두 개 → 행 합 `[0.5, 0.5]`, 정사각 `(3, 3)` logits | `np.max`, `np.sum`에 axis가 없어 배열 전체에서 값 하나를 구함. `axis=1`만 쓰면 `(B,)`가 되어 broadcasting이 어긋남 | `axis=1, keepdims=True`로 `(B, 1)`을 만든 뒤 행 합 1, 큰 logits 테스트 통과 |
 | Softmax backward에서 `NameError`, `IndexError`, 행 합이 0이 아닌 gradient | 문법 실수 | (기록하지 않음) | `prob = prob[idx] - 1`이 정답 칸만 담은 `(B,)` 새 배열에 이름을 다시 붙여 `(B, 10)` 배열을 잃어버림 | `prob[idx] = prob[idx] - 1`로 같은 배열에 써 넣고, 손계산 `[[0.05, 0.1, -0.15], [-0.25, 0.15, 0.1]]`과 일치 |
-| `train()` 실행 후 loss가 줄지 않음 (4 failed, 인공 데이터 정확도 14.8%) | 코드가 미완성 | Synthetic Smoke 데이터 | TODO 4(Update)를 비워 둬서 gradient를 파라미터에 반영하지 않음 | `optimizer.update` 추가 후 `selfcheck.py --day 3` 10 passed |
+| `train()` 실행 후 loss가 줄지 않음 (4 failed, 인공 데이터 정확도 14.8%) | 코드가 미완성 | Synthetic Smoke 데이터 | TODO 4(Update)를 비워 둬서 gradient를 파라미터에 반영하지 않음 | `optimizer.update` 추가 후 `python tools/selfcheck.py --day 3` 10 passed |
 | ReLU forward에서 `NameError: name 'outs' is not defined`, 이후 양수까지 0이 됨 | (기록하지 않음) | `[-2, -0.5, 0, 0.5, 2]` | return의 변수 이름 오타, 그리고 `self.mask = None`으로 인덱싱해서 배열 전체가 선택됨 | `self.mask = (x <= 0)`으로 바꾼 뒤 `[0, 0, 0, 0.5, 2]` 확인 |
 
 ## 6. 참고와 AI 사용 기록
@@ -110,7 +110,7 @@ loss
 | 출처 | 질문·참고 내용 | 내가 먼저 시도한 것 | 직접 검증한 방법 |
 | --- | --- | --- | --- |
 | 교재 3.5.1~3.5.3 | softmax 정의, 오버플로 대책(최댓값 빼기) | 축 없이 `np.max`를 쓴 1차원 버전 | 큰 logits 행과 작은 logits 행의 확률 비교, `numerically_stable_for_large_logits` 테스트 |
-| 교재 4.2.2~4.2.4 | 교차 엔트로피, 배치 평균, 레이블로 정답 확률 고르기 | 정답 확률에서 clip한 확률을 빼는 방식 | ln 10, 1.3046 손계산과 비교 |
+| 교재 4.2.2~4.2.4 | 교차 엔트로피, 배치 평균, 레이블로 정답 확률 고르기 | `loss = 정답 확률 − clip(정답 확률)`로 계산해서 값이 거의 0인 배열이 나옴 | 모든 logits가 0일 때 ln 10 ≈ 2.3026, logits `[[1000, 1001, 1002], [0, 1, 2], [0, 0, 0]]`·정답 `[2, 0, 1]`일 때 `(−ln 0.6652 − ln 0.09 − ln 0.3333) / 3 ≈ 1.3046` 손계산과 비교 |
 | 교재 4.2.5 | 정확도 대신 loss를 지표로 쓰는 이유 | - | 학습 전 모델에서 `W2[0, 0]`을 0.001~0.1 바꿔도 정확도는 3.0% 그대로, loss는 2.461877 → 2.461505로 변하는 것 확인 |
 | 교재 5.5.1, 5.6.1~5.6.3 | ReLU·Affine·Softmax-with-Loss 역전파 식 | Day 1에 backward 초안 작성 | 손계산 예시와 비교, shape 테스트 |
 | 교재 5.7.3, 부록 A | gradient check 방법, Softmax-with-Loss 미분 유도 | - | gradient check 최대 상대 오차 2.07e-09 |
