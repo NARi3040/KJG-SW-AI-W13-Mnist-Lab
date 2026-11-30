@@ -70,7 +70,7 @@
 ### 코드 없이 답할 질문 3개
 
 1. Affine.forward가 입력 x를 저장해야 하는 이유는 무엇인가?
-   - backward는 인자로 dout만 받는다. 그런데 dout를 계산하려면 forward 때의 x가 필요하다. 그래서 forward에서 x를 self.x에 저장해 둔다.
+   - backward는 인자로 dout만 받는다. 그런데 dW를 계산하려면 forward 때의 x가 필요하다. 그래서 forward에서 x를 self.x에 저장해 둔다.
 2. logits와 확률은 어떻게 다른가?
    - logits는 모델이 낸 점수라서 범위와 합에 제한이 없다. Softmax를 거치면 각 값이 0에서 1 사이가 되고 행의 합이 1이 되어 확률로 읽을 수 있다.
 3. 모든 logits가 같을 때 loss가 ln(10)인 이유는 무엇인가?
