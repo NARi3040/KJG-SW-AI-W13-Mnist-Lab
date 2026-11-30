@@ -72,12 +72,15 @@ loss
 | 검증 | 실행 조건 | 결과 | 무엇을 확인했는가 |
 | --- | --- | --- | --- |
 | 작은 배열 단위 테스트 | 각 함수 (`python tools/selfcheck.py --day 1`, `--day 2`, `--day 3`) | day 1: 13, day 2: 26 (day 1 forward 테스트 13개 포함), day 3: 10 passed | 값과 shape |
-| 초기 loss | `ln(10)` = 2.3026과 비교 | 학습 전 모델 128장 2.4359, `lr=0`으로 1 epoch 평균 2.3819 | 출력층 forward |
-| gradient check | 최대 상대 오차 (seed 1, 20개 위치, `atol=0`) | 2.07e-09 (허용 1e-6) | backward 수학적 일치 |
+| 초기 loss | `ln(10)` = 2.3026과 비교 | MNIST 학습 데이터 앞 128장, 학습 전 모델: 2.4359 / 인공 데이터 1000개, `lr=0`으로 1 epoch 평균: 2.3819 | 출력층 forward |
+| gradient check | 최대 상대 오차, 허용 1e-6 | LEARNING_LOG 기록 2.07e-09 (seed 1, 20개 위치, `atol=0`, 모델·입력은 기록하지 않음) / 설정을 명시한 재실행 3.19e-08 | backward 수학적 일치 |
 | 학습 Smoke | 인공 데이터 1000개, 5 epoch, SGD lr 0.1 | 1.6378 -> 0.0760, 학습 데이터 정확도 100% | 네 단계 연결과 parameter 변화 |
 | 전체 테스트 | `pytest tests/ -v`, `python tools/selfcheck.py --all` | 36 passed (day 2의 26개 + day 3의 10개) | 전체 불변조건 |
 
 인공 데이터 정확도 검사는 학습 연결을 확인하는 테스트일 뿐 MNIST 성능 목표가 아닙니다.
+
+- **초기 loss와 첫 epoch loss의 차이:** 4절의 첫 epoch loss 0.4561은 학습 전 값(2.4359)보다 훨씬 낮습니다. epoch 1 평균은 469개 미니배치를 갱신하면서 나온 loss의 평균이라, 학습 전 값에 가까운 것은 앞쪽 몇 개 배치뿐이기 때문입니다.
+- **gradient check 재실행 설정:** `TwoLayerNet(hidden_size=16, seed=0)`, MNIST 학습 데이터 앞 8장, `gradient_check(model, SoftmaxWithLoss(), x, y, num_checks=20, seed=1, atol=0)`. LEARNING_LOG의 2.07e-09는 당시 모델과 입력을 기록하지 않아 같은 값을 재현하지 못했습니다. 두 값 모두 허용 기준 1e-6보다 충분히 작습니다.
 
 ## 4. MNIST 실행 관찰
 
@@ -90,9 +93,11 @@ loss
 | 첫 epoch loss | 0.4561 |
 | 마지막 epoch loss | 0.0903 |
 | 관찰한 정확도 | test 10,000장 97.05% (학습 전 9.87%) |
-| 실행 시간 | 12.7초 (로컬 CPU) |
+| 실행 시간 | 12.7초 (로컬 Windows PC, CPU). 환경에 따라 다르며, 리뷰어 환경에서는 36.5초 |
 
 학습 전 모델은 test 앞 10장 중 6장을 2로 예측하는 등 대부분을 비슷한 숫자로 찍어서 1장만 맞혔습니다. 학습 후에는 10장 중 9장을 맞혔고, 틀린 1장은 정답 5를 6으로 예측했습니다.
+
+정확도는 실행 상태를 관찰하기 위한 값이며 제출 통과 기준이 아닙니다.
 
 손실 그래프: [docs/images/mnist_baseline_loss.png](docs/images/mnist_baseline_loss.png)
 
@@ -113,9 +118,10 @@ loss
 | 교재 4.2.2~4.2.4 | 교차 엔트로피, 배치 평균, 레이블로 정답 확률 고르기 | `loss = 정답 확률 − clip(정답 확률)`로 계산해서 값이 거의 0인 배열이 나옴 | 모든 logits가 0일 때 ln 10 ≈ 2.3026, logits `[[1000, 1001, 1002], [0, 1, 2], [0, 0, 0]]`·정답 `[2, 0, 1]`일 때 `(−ln 0.6652 − ln 0.09 − ln 0.3333) / 3 ≈ 1.3046` 손계산과 비교 |
 | 교재 4.2.5 | 정확도 대신 loss를 지표로 쓰는 이유 | - | 학습 전 모델에서 `W2[0, 0]`을 0.001~0.1 바꿔도 정확도는 3.0% 그대로, loss는 2.461877 → 2.461505로 변하는 것 확인 |
 | 교재 5.5.1, 5.6.1~5.6.3 | ReLU·Affine·Softmax-with-Loss 역전파 식 | Day 1에 backward 초안 작성 | 손계산 예시와 비교, shape 테스트 |
-| 교재 5.7.3, 부록 A | gradient check 방법, Softmax-with-Loss 미분 유도 | - | gradient check 최대 상대 오차 2.07e-09 |
+| 교재 5.7.3, 부록 A | gradient check 방법, Softmax-with-Loss 미분 유도 | - | gradient check 최대 상대 오차: LEARNING_LOG 기록 2.07e-09, 설정을 명시한 재실행 3.19e-08 (3절) |
 | 교재 4.4.1, 4.5, 6.1.2 | 경사 하강법, SGD 갱신 식, 미니배치 학습 루프 | 처음부터 `-=`로 작성 | `test_sgd.py`, `test_training_smoke.py` 통과 |
 | AI (Claude Code) | MNIST baseline 실행과 정확도·실행 시간 측정, 정확도와 loss 비교 실험 스크립트 작성 | - | 손실 값이 그래프와 일치하는지, 파라미터 수가 `784×128 + 128 + 128×10 + 10`과 같은지 확인 |
+| AI (Claude Code) | 발표 자료(README) 구성과 문장 작성, 신경망 학습 전체 흐름 설명 | 발표 구성(흐름 → 막힌 부분 → 결과)을 정하고, 팀원과 이야기해 막힌 주제(손실 함수)를 정함 | 발표 자료의 수치를 `LEARNING_LOG.md` 기록과 재실행 결과로 대조 (재실행은 AI가 수행) |
 | AI 리뷰 봇 (Claude, Giga-DeepSeek) | PR 리뷰 | - | 지적 사항을 확인하고 반영할 항목을 선택 |
 
 ## 7. 회고
