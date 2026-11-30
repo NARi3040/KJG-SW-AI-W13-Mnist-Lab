@@ -50,16 +50,23 @@ class SoftmaxWithLoss:
         검증: 모든 logits가 0이면 확률이 모두 1/10이므로 손실은 ln(10) = 2.3026 이 됩니다.
         """
         # TODO: 위 1~4 순서대로 구현하세요.
-        row_max = np.max(logits, axis = 1, keepdims=True)
-        exp_logits = np.exp(logits-row_max)
-        row_sum = np.sum(exp_logits, axis =1, keepdims = True)
-        self.y_prob = exp_logits/row_sum
+        # 1~2) softmax: 행마다 최댓값을 빼서 오버플로를 막은 뒤 확률로 바꿉니다.
+        row_max = np.max(logits, axis=1, keepdims=True)
+        exp_logits = np.exp(logits - row_max)
+        row_sum = np.sum(exp_logits, axis=1, keepdims=True)
+
+        # 3) backward에서 쓸 확률과 정답을 저장합니다.
+        self.y_prob = exp_logits / row_sum
         self.y_true = y_true
-        correct_prob = self.y_prob[np.arange(y_true.shape[0]), y_true]
-        clipped_prob = np.clip(correct_prob, 1e-7, 1.0)
+
+        # 4) 정답 클래스 확률의 -log를 batch 평균합니다.
+        batch_size = logits.shape[0]
+        rows = np.arange(batch_size)
+        correct_prob = self.y_prob[rows, y_true]
+        clipped_prob = np.clip(correct_prob, 1e-7, 1.0)  # log(0) 방지
         loss = np.mean(-np.log(clipped_prob))
+
         return loss
-        
 
     def backward(self):
         """
@@ -78,4 +85,12 @@ class SoftmaxWithLoss:
         검증: dx의 전체 합은 0에 가까워야 합니다. 왜 그런지 설명할 수 있어야 합니다.
         """
         # TODO: 위 1~3 순서대로 구현하세요.
-        raise NotImplementedError("SoftmaxWithLoss.backward를 구현하세요.")
+        dlogits = self.y_prob.copy()
+        batch_size = dlogits.shape[0]
+        rows = np.arange(batch_size)
+
+        dlogits[rows, self.y_true] -= 1
+        dx = dlogits / batch_size
+
+        return dx
+
