@@ -116,7 +116,6 @@ loss
 | 교재 5.7.3, 부록 A | gradient check 방법, Softmax-with-Loss 미분 유도 | - | gradient check 최대 상대 오차 2.07e-09 |
 | 교재 4.4.1, 4.5, 6.1.2 | 경사 하강법, SGD 갱신 식, 미니배치 학습 루프 | 처음부터 `-=`로 작성 | `test_sgd.py`, `test_training_smoke.py` 통과 |
 | AI (Claude Code) | MNIST baseline 실행과 정확도·실행 시간 측정, 정확도와 loss 비교 실험 스크립트 작성 | - | 손실 값이 그래프와 일치하는지, 파라미터 수가 `784×128 + 128 + 128×10 + 10`과 같은지 확인 |
-| AI (Claude Code) | 발표 자료(README) 구성과 문장 작성, 신경망 학습 전체 흐름 설명 | 발표 구성(흐름 → 막힌 부분 → 결과)을 정하고, 팀원과 이야기해 막힌 주제(손실 함수)를 정함 | 발표 자료의 수치를 `LEARNING_LOG.md` 기록과 재실행 결과로 대조 (재실행은 AI가 수행) |
 | AI 리뷰 봇 (Claude, Giga-DeepSeek) | PR 리뷰 | - | 지적 사항을 확인하고 반영할 항목을 선택 |
 
 ## 7. 회고
